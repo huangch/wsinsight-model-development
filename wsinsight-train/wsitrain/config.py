@@ -20,9 +20,10 @@ _IO_FIELDS = ("input", "tissue", "output")
 
 # Shared with argparse so the flag path and the YAML path agree on what is legal.
 CHOICES: dict[str, tuple[str, ...]] = {
-    "segmenter": ("cellpose", "stardist"),
+    "segmenter": ("cellpose", "stardist", "histoplus"),
     "transform": ("affine", "affine+bspline", "none"),
     "nuclei_source": ("xenium-coords", "he-mask"),
+    "object_detection": ("end2end", "stardist", "cellpose"),
 }
 
 
@@ -34,7 +35,8 @@ class RunConfig:
     output: Path
 
     # segmentation
-    segmenter: str = "stardist"         # cellpose | stardist
+    segmenter: str = "stardist"
+    histoplus_geojson_dir: Path | None = None
     cellpose_model: str = "cpsam"
     stardist_model: str = "2D_versatile_he"
     stardist_model_dir: Path | None = None   # parent of the csbdeep model folder
@@ -100,7 +102,7 @@ class RunConfig:
     # "end2end" the CellViT path runs, otherwise cells come from that detector
     # and only the crop classifier is trained. The three None fields decide the
     # deployed model's geometry, so they are required rather than defaulted.
-    object_detection: str = "end2end"    # end2end | stardist
+    object_detection: str = "end2end"    # end2end | stardist | cellpose
     architecture: str | None = None      # any torchvision classifier, e.g. resnet50
     patch_size_pixels: int | None = None
     patch_spacing_um_px: float | None = None
@@ -124,10 +126,15 @@ class RunConfig:
             self.drop_labels = tuple(self.drop_labels or ())
         # to_dict() stringifies Paths, so a config reloaded from disk would
         # otherwise hand stages a str where they expect a Path.
-        for name in ("stardist_model_dir", "markers_csv"):
+        for name in ("stardist_model_dir", "histoplus_geojson_dir", "markers_csv"):
             value = getattr(self, name)
             if value is not None and not isinstance(value, Path):
                 setattr(self, name, Path(value))
+        if self.segmenter == "histoplus":
+            if self.histoplus_geojson_dir is None:
+                raise ValueError("--segmenter histoplus requires --histoplus-geojson-dir")
+            if self.nuclei_source != "he-mask":
+                raise ValueError("--segmenter histoplus requires --nuclei-source he-mask")
         if self.object_detection != "end2end":
             missing = [n for n in ("architecture", "patch_size_pixels",
                                    "patch_spacing_um_px", "stain_normalization")

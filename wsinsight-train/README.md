@@ -72,6 +72,28 @@ config the previous command wrote into `--output`. Completed stages are skipped
 on re-run (`--force` overrides, and also discards the masks segment would
 otherwise reuse).
 
+### Use HistoPLUS nuclei for Xenium label transfer
+
+Run the native HistoPLUS model in WSInsight on the same H&E images that the
+training run reads, then point the segment stage at its `export-geojson/`
+directory. Files may be named after the slide (as WSInsight writes them) or
+`<sample_id>.geojson`.
+
+```bash
+wsinsight run --wsi-dir he/ --results-dir results-histoplus/ \
+  --zoo-model-dir models/histoplus-40x --export-geojson
+wsitrain run --input DIR --tissue T --nuclei-source he-mask \
+  --segmenter histoplus --histoplus-geojson-dir results-histoplus/export-geojson
+```
+
+The segment stage rasterizes nuclear polygons on the original H&E pixel
+grid and rejects contours outside it. Overlapping pixels belong to the last
+polygon in the file. The transfer
+stage still supplies labels from Xenium; it does not train on HistoPLUS's
+predicted classes. This option does not train or fine-tune HistoPLUS weights.
+If you replace prediction files in place, pass `--redo-segment` to rebuild
+the masks and dependent stages.
+
 ### Training a non-end-to-end cell classifier
 
 ```bash
@@ -92,6 +114,12 @@ from `--norm-sample-size` cells.
 which is what makes wsinsight detect cells first and hand this model only the
 crops. The percentiles it records are the ones `segment` ran with, so detection
 matches between training and inference.
+
+To have wsinsight detect with Cellpose instead, pass `--object-detection
+cellpose --segmenter cellpose`; `export` then records `--cellpose-model`,
+`--diameter`, `--cellpose-flow-threshold` and `--cellpose-batch-size`. Pass a
+local checkpoint path as `--cellpose-model` when the deployment host cannot
+download Cellpose weights.
 
 ### Where a setting's value comes from
 

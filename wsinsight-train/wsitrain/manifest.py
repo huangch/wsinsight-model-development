@@ -18,6 +18,7 @@ _INVALIDATES: dict[str, str] = {
     "markers_csv": "annotate",
     "top_k_markers": "annotate",
     "segmenter": "segment",
+    "histoplus_geojson_dir": "segment",
     "cellpose_model": "segment",
     "stardist_model": "segment",
     "stardist_model_dir": "segment",

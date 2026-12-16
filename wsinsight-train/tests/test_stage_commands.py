@@ -83,7 +83,7 @@ def test_run_skip_is_rejected_on_a_stage_command(cohort):
 
 EXPECTED_FLAGS = {
     "annotate": {"--task", "--markers-csv", "--top-k-markers"},
-    "segment": {"--segmenter", "--cellpose-model", "--stardist-model",
+    "segment": {"--segmenter", "--histoplus-geojson-dir", "--cellpose-model", "--stardist-model",
                 "--stardist-model-dir", "--stardist-cpu", "--no-stardist-cpu",
                 "--diameter", "--cellpose-batch-size", "--cellpose-flow-threshold",
                 "--transform", "--mpp", "--gpus",

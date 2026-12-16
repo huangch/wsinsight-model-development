@@ -3,7 +3,8 @@
 # `input`, `tissue` and `output` are always supplied on the command line.
 
 # segmentation
-segmenter: stardist          # cellpose | stardist
+segmenter: stardist          # cellpose | stardist | histoplus
+histoplus_geojson_dir: null  # converted predictions; required for histoplus
 cellpose_model: cpsam
 stardist_model: 2D_versatile_he
 # Parent of the csbdeep model folder, e.g. ~/.keras/models/StarDist2D.
@@ -71,7 +72,7 @@ top_k_markers: 25
 # object_detection is the switch: end2end trains CellViT from tiles; anything
 # else means an external detector supplies the cells at inference and only a
 # crop classifier is trained here.
-object_detection: end2end    # end2end | stardist
+object_detection: end2end    # end2end | stardist | cellpose
 # The four below have no defaults on purpose: they decide the deployed model's
 # geometry, and a wrong guess trains a model that scores well and predicts badly.
 architecture: null           # any torchvision classifier, e.g. resnet50

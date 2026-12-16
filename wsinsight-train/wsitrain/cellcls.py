@@ -3,7 +3,7 @@
 The end-to-end path (CellViT/HoVer-Net) predicts detection and class from a
 large tile. Here an external detector supplies the nuclei and this model only
 classifies a small crop centred on each one, which is what wsinsight runs when
-``object_detection.name`` is ``stardist`` rather than ``end2end``.
+``object_detection.name`` is ``stardist`` or ``cellpose`` rather than ``end2end``.
 """
 
 from __future__ import annotations

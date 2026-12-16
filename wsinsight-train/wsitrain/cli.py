@@ -172,10 +172,12 @@ def _add_stardist_norm(p: argparse.ArgumentParser) -> None:
 
 
 def _add_cellcls(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--object-detection", default=None, choices=("end2end", "stardist"),
-                   help="end2end trains CellViT; stardist trains a crop classifier")
+    p.add_argument("--object-detection", default=None,
+                   choices=CHOICES["object_detection"],
+                   help="end2end trains CellViT; stardist or cellpose trains a crop "
+                        "classifier that wsinsight feeds with that detector")
     p.add_argument("--architecture", default=None,
-                   help="torchvision classifier for --object-detection stardist")
+                   help="torchvision classifier for --object-detection stardist|cellpose")
     p.add_argument("--patch-size-pixels", type=int, default=None,
                    help="cell crop edge, in pixels")
     p.add_argument("--patch-spacing-um-px", type=float, default=None,
@@ -216,6 +218,8 @@ def _add_gpus(p: argparse.ArgumentParser) -> None:
 
 def _add_segment(p: argparse.ArgumentParser) -> None:
     p.add_argument("--segmenter", default=None, choices=list(CHOICES["segmenter"]))
+    p.add_argument("--histoplus-geojson-dir", type=Path, default=None,
+                   help="export-geojson/ directory from wsinsight run with a HistoPLUS model")
     p.add_argument("--cellpose-model", default=None, help="cellpose model name")
     p.add_argument("--stardist-model", default=None, help="stardist model name")
     p.add_argument("--stardist-model-dir", type=Path, default=None,
@@ -358,6 +362,7 @@ _STAGE_HELP = {
 
 _OVERRIDE_FIELDS = (
     "segmenter", "gpus", "transform", "tune", "task", "match_radius_px",
+    "histoplus_geojson_dir",
     "min_match_rate", "cellpose_batch_size", "cellpose_flow_threshold",
     "cellpose_model", "stardist_model", "stardist_model_dir", "stardist_cpu",
     "diameter", "tile_px", "mpp", "min_cells", "bg_thresh", "overlap",

@@ -289,6 +289,7 @@ def run(cfg: RunConfig, *, only: str | None = None, skip: list[str] | None = Non
             gpu_ids = (
                 _gpu_ids(cfg)
                 if stage == "segment"
+                and getattr(cfg, "segmenter", None) != "histoplus"
                 and len(samples) > 1
                 and getattr(cfg, "nuclei_source", "xenium-coords") == "he-mask"
                 else []

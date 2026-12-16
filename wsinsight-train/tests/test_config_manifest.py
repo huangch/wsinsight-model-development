@@ -301,6 +301,23 @@ def test_the_cellcls_path_honours_them_so_is_not_refused(tmp_path):
     check_effective(cfg, source)
 
 
+def test_cellpose_classifier_exports_the_detector_settings_it_segmented_with(tmp_path):
+    from wsitrain.stages import _detector_config
+    cfg = build_config(tmp_path, "breast", tmp_path / "o",
+                       overrides={"object_detection": "cellpose",
+                                  "segmenter": "cellpose",
+                                  "cellpose_model": "/models/cpsam",
+                                  "diameter": 8.0,
+                                  "architecture": "resnet50",
+                                  "patch_size_pixels": 56,
+                                  "patch_spacing_um_px": 0.5,
+                                  "stain_normalization": False})
+    assert _detector_config(cfg) == {
+        "name": "cellpose", "model": "/models/cpsam", "diameter_um": 8.0,
+        "flow_threshold": 0.0, "batch_size": 8,
+    }
+
+
 def test_rendered_config_has_the_types_cellvit_reads(tmp_path, rendered_tree, monkeypatch):
     # CellViT indexes these directly; a string where it expects a number (or a
     # comma-joined gpu list) only fails once training is already under way.

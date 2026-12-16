@@ -277,6 +277,8 @@ def _segment_recipe(cfg) -> dict[str, Any]:
         recipe.update(cellpose_model=cfg.cellpose_model,
                       cellpose_flow_threshold=cfg.cellpose_flow_threshold,
                       diameter=cfg.diameter)
+    elif cfg.segmenter == "histoplus":
+        recipe["histoplus_geojson_dir"] = str(cfg.histoplus_geojson_dir)
     else:
         recipe.update(
             stardist_model=cfg.stardist_model,
@@ -429,7 +431,7 @@ def reset_cache(stage: str, cfg, out: Path) -> None:
 
 
 def segment(cfg, samples, out: Path) -> dict[str, Any]:
-    """Segment nuclei on each H&E (Cellpose/StarDist) → instance masks .npy."""
+    """Generate or import one H&E instance mask per sample."""
     if getattr(cfg, "nuclei_source", "xenium-coords") == "xenium-coords":
         # When the user has chosen xenium-coords as the cell-position source,
         # the mask is not consulted anywhere downstream (transfer uses
@@ -442,6 +444,24 @@ def segment(cfg, samples, out: Path) -> dict[str, Any]:
     import json
 
     import numpy as np
+
+    if cfg.segmenter == "histoplus":
+        from ..histoplus import find_geojson
+        from ..histoplus import import_mask
+
+        source = cfg.histoplus_geojson_dir
+        if source is None or not source.is_dir():
+            raise ValueError(f"WSInsight GeoJSON directory does not exist: {source}")
+        mask_dir = paths.masks_dir(out, cfg.tissue)
+        mask_dir.mkdir(parents=True, exist_ok=True)
+        counts = {}
+        for sample in samples:
+            geojson = find_geojson(source, sample.sample_id, sample.he)
+            mask = import_mask(geojson, sample.he)
+            np.save(mask_dir / f"{sample.sample_id}.npy", mask)
+            counts[sample.sample_id] = int(mask.max())
+        _segment_recipe_path(mask_dir).write_text(json.dumps(_segment_recipe(cfg)))
+        return {"segmenter": "histoplus", "nuclei_per_sample": counts}
 
     from ..segment import get_segmenter
 
@@ -1089,6 +1109,23 @@ def _validate_cells(cfg, out: Path) -> dict[str, Any]:
     return {"run_dir": str(run_dir), "metrics": metrics}
 
 
+def _detector_config(cfg) -> dict[str, Any]:
+    """The detector wsinsight runs, with the settings segment ran it with."""
+    if cfg.object_detection == "cellpose":
+        return {
+            "name": "cellpose",
+            "model": cfg.cellpose_model,
+            "diameter_um": cfg.diameter,
+            "flow_threshold": cfg.cellpose_flow_threshold,
+            "batch_size": cfg.cellpose_batch_size,
+        }
+    return {
+        "name": cfg.object_detection,
+        "normalization_pmin": cfg.stardist_normalization_pmin,
+        "normalization_pmax": cfg.stardist_normalization_pmax,
+    }
+
+
 def _export_cells(cfg, out: Path) -> dict[str, Any]:
     import json
     import shutil
@@ -1118,11 +1155,7 @@ def _export_cells(cfg, out: Path) -> dict[str, Any]:
         ],
         "stain_normalization": cfg.stain_normalization,
         "object_based": True,
-        "object_detection": {
-            "name": cfg.object_detection,
-            "normalization_pmin": cfg.stardist_normalization_pmin,
-            "normalization_pmax": cfg.stardist_normalization_pmax,
-        },
+        "object_detection": _detector_config(cfg),
     }
     (dst / "config.json").write_text(json.dumps(config, indent=2))
     shutil.copy2(paths.label_map_path(out, cfg.tissue), dst / "label_map.yaml")

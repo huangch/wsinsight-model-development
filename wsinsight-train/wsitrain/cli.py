@@ -1,4 +1,4 @@
-"""wsitrain CLI: `check`, `run`, and one command per pipeline stage.
+"""wsitrain CLI: checks, model exporters, and pipeline stage commands.
 
 Every stage command is a thin alias for `run` restricted to that stage, so all
 of them share one config/manifest/sample-discovery path through `dag.run`.
@@ -326,6 +326,22 @@ def _fields_for(command: str) -> set[str]:
             & set(RunConfig.__dataclass_fields__)
             - {"input", "tissue", "output"})
 
+
+def _add_histoplus_export(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--weights", type=Path, required=True)
+    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--magnification", choices=("20x", "40x"), required=True)
+
+
+def _add_cytoformer_export(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--model-dir", type=Path, required=True,
+                   help="Directory with checkpoint.pth and organ_celltype_map.json")
+    p.add_argument("--organ", required=True)
+    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--detector", choices=("stardist", "cellpose"), default="stardist")
+    p.add_argument("--cellpose-model", help="Local Cellpose checkpoint path")
+
+
 def parser_for(command: str) -> argparse.ArgumentParser:
     """The flags a command accepts, assembled exactly as ``main`` does.
 
@@ -337,6 +353,12 @@ def parser_for(command: str) -> argparse.ArgumentParser:
         p.add_argument("--input", required=True)
         p.add_argument("--tissue", default="pantissue")
         p.add_argument("--output", default=None)
+        return p
+    if command == "export-histoplus":
+        _add_histoplus_export(p)
+        return p
+    if command == "export-cytoformer":
+        _add_cytoformer_export(p)
         return p
     _add_common(p)
     for add in (_RUN_FLAGS if command == "run" else _STAGE_FLAGS.get(command, ())):
@@ -357,6 +379,8 @@ _STAGE_HELP = {
     "train": "Train the CellViT classifier head.",
     "validate": "Score the trained head and write the confusion matrix.",
     "export": "Promote the best checkpoint to a deployable model.",
+    "export-histoplus": "Convert an authorized HistoPLUS checkpoint to a WSInsight bundle.",
+    "export-cytoformer": "Convert an authorized CytoFormer checkpoint to a WSInsight bundle.",
     "report": "Summarise the run.",
 }
 
@@ -463,8 +487,37 @@ def _cmd_schema(args) -> int:
     return 0
 
 
+def _cmd_export_histoplus(args) -> int:
+    from .histoplus_export import export_bundle
+
+    try:
+        export_bundle(args.weights, args.output, args.magnification)
+    except (ImportError, OSError, RuntimeError, ValueError, AssertionError) as exc:
+        raise SystemExit(f"HistoPLUS checkpoint export failed: {exc}") from exc
+    return 0
+
+
+def _cmd_export_cytoformer(args) -> int:
+    from .cytoformer_export import export_bundle
+
+    try:
+        export_bundle(
+            args.model_dir,
+            args.output,
+            args.organ,
+            args.detector,
+            args.cellpose_model,
+        )
+    except (ImportError, OSError, RuntimeError, ValueError, AssertionError) as exc:
+        raise SystemExit(f"CytoFormer checkpoint export failed: {exc}") from exc
+    return 0
+
+
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser("wsitrain", description="Train WSInsight CellViT heads end-to-end.")
+    p = argparse.ArgumentParser(
+        "wsitrain",
+        description="Train WSInsight cell classifiers and export model bundles.",
+    )
     p.add_argument("--version", action="version", version=f"wsitrain {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
 
@@ -473,6 +526,20 @@ def main(argv=None) -> int:
     c.add_argument("--tissue", default="pantissue")
     c.add_argument("--output", default=None)
     c.set_defaults(fn=_cmd_check)
+
+    eh = sub.add_parser(
+        "export-histoplus",
+        help="Convert an authorized HistoPLUS checkpoint to a WSInsight bundle.",
+    )
+    _add_histoplus_export(eh)
+    eh.set_defaults(fn=_cmd_export_histoplus)
+
+    ec = sub.add_parser(
+        "export-cytoformer",
+        help="Convert an authorized CytoFormer checkpoint to a WSInsight bundle.",
+    )
+    _add_cytoformer_export(ec)
+    ec.set_defaults(fn=_cmd_export_cytoformer)
 
     r = sub.add_parser("run", help="Run the end-to-end training pipeline.")
     _add_common(r)

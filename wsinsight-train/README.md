@@ -49,6 +49,8 @@ pixel-aligned). `wsitrain check` lists what it found in
 wsitrain check --input DIR [--tissue T] [--output DIR]  # preflight: samples + env + GPU
 wsitrain run --input DIR --tissue T ...      # full pipeline
 wsitrain <stage> --input DIR --tissue T ...  # one stage, e.g. wsitrain segment
+wsitrain export-histoplus ...                # convert a HistoPLUS checkpoint
+wsitrain export-cytoformer ...               # convert a CytoFormer checkpoint
 wsitrain schema                              # JSON schema of every command
 wsitrain --version
 ```
@@ -71,6 +73,40 @@ the flags its own stage reads; anything else it needs is carried over from the
 config the previous command wrote into `--output`. Completed stages are skipped
 on re-run (`--force` overrides, and also discards the masks segment would
 otherwise reuse).
+
+### Export HistoPLUS and CytoFormer checkpoints
+
+These commands convert authorized local checkpoints into WSInsight-compatible
+bundles. They are separate from the training pipeline's `wsitrain export`
+stage. Run them in an environment with PyTorch and the corresponding upstream
+source and dependencies available; neither upstream package is needed later
+for WSInsight inference.
+
+For HistoPLUS, use the matching 20x or 40x checkpoint and an upstream source
+checkout on `PYTHONPATH`. HistoPLUS currently requires its pinned `timm` 1.0.8:
+
+```bash
+PYTHONPATH=/path/to/histoplus wsitrain export-histoplus \
+  --weights /path/to/histoplus_cellvit_segmentor_40x.pt \
+  --magnification 40x --output models/histoplus-40x
+```
+
+For CytoFormer, `--model-dir` contains `checkpoint.pth` and
+`organ_celltype_map.json`. Export one organ at a time; the optional Cellpose
+detector settings are embedded in the resulting bundle:
+
+```bash
+PYTHONPATH=/path/to/CytoFormer wsitrain export-cytoformer \
+  --model-dir /path/to/cytoformer-checkpoints --organ colon \
+  --detector cellpose --cellpose-model /models/cellpose/cpsam_v2 \
+  --output models/cytoformer-colon-cellpose
+```
+
+Choose a new, non-existing output directory for each export. The commands do
+not download checkpoints or redistribute weights. HistoPLUS and CytoFormer
+have upstream license restrictions; obtain the checkpoints and use or share
+the resulting bundles only as those licenses permit. Use separate export
+environments if the upstream packages' dependency versions conflict.
 
 ### Use HistoPLUS nuclei for Xenium label transfer
 

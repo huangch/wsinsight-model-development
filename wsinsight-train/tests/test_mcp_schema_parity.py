@@ -28,8 +28,11 @@ def test_no_schema_param_the_cli_would_reject(command):
 
 @pytest.mark.parametrize("command", sorted(COMMANDS))
 def test_required_flags_are_offered(command):
-    # --input has no default; a tool that cannot pass it is unusable.
-    assert "input" in {p["name"] for p in COMMANDS[command]}
+    required = {p["name"] for p in COMMANDS[command] if p["required"]}
+    cli_required = {
+        action.dest for action in parser_for(command)._actions if action.required
+    }
+    assert required == cli_required
 
 
 def test_every_stage_is_exposed():
@@ -49,6 +52,34 @@ def test_argv_is_accepted_by_the_real_parser():
     })
     assert argv[0] == "crop"
     parser_for("crop").parse_args(argv[1:])
+
+
+@pytest.mark.parametrize(
+    ("command", "kwargs"),
+    [
+        (
+            "export-histoplus",
+            {
+                "weights": "/models/histoplus.pt",
+                "output": "/models/histoplus-bundle",
+                "magnification": "40x",
+            },
+        ),
+        (
+            "export-cytoformer",
+            {
+                "model_dir": "/models/cytoformer",
+                "organ": "colon",
+                "output": "/models/cytoformer-bundle",
+                "detector": "cellpose",
+                "cellpose_model": "/models/cpsam_v2",
+            },
+        ),
+    ],
+)
+def test_model_export_tool_args_are_accepted_by_the_real_parser(command, kwargs):
+    argv = args_to_argv(command, get_command(command), kwargs)
+    parser_for(command).parse_args(argv[1:])
 
 
 def test_off_flag_spells_out_a_false_tri_state():

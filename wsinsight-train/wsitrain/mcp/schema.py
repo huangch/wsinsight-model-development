@@ -11,6 +11,7 @@ keeps the two in step by construction.
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 
 from .. import STAGES
 from ..cli import parser_for
@@ -22,7 +23,7 @@ _HIDDEN = {"help", "config", "reset_config", "show_config"}
 def _kind(action: argparse.Action) -> str:
     if isinstance(action, (argparse._StoreTrueAction, argparse._StoreFalseAction)):
         return "bool_flag"
-    if action.dest in ("input", "output"):
+    if action.dest in ("input", "output") or action.type is Path:
         return "path"
     if action.type is int:
         return "int"
@@ -59,7 +60,8 @@ def _entries(command: str) -> list[dict]:
 
 
 COMMANDS: dict[str, list[dict]] = {
-    name: _entries(name) for name in ("check", "run", *STAGES)
+    name: _entries(name)
+    for name in ("check", "run", *STAGES, "export-histoplus", "export-cytoformer")
 }
 
 
